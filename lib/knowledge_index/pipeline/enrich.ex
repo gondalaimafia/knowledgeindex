@@ -12,7 +12,7 @@ defmodule KnowledgeIndex.Pipeline.Enrich do
   Results are cached on the wiki page for all future retrievals.
   """
 
-  @haiku_model "claude-3-5-haiku-20241022"
+  @haiku_model "claude-haiku-4-5-20251001"
 
   def enrich_if_needed(%WikiPage{} = page) do
     if needs_enrichment?(page) do
