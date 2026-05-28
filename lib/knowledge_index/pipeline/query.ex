@@ -1,5 +1,5 @@
 defmodule KnowledgeIndex.Pipeline.Query do
-  alias KnowledgeIndex.{Repo, Wiki, LLM, Log, Pipeline}
+  alias KnowledgeIndex.{Repo, Wiki, LLM, Log}
   alias KnowledgeIndex.Schema.WikiPage
 
   import Ecto.Query
@@ -173,16 +173,10 @@ defmodule KnowledgeIndex.Pipeline.Query do
           where: p.workspace_id == ^workspace_id and p.slug in ^slugs
       )
 
-    # Lazy enrichment — fill in Summary/Insights if not cached yet
-    enriched_pages =
-      Enum.map(pages, fn page ->
-        case Pipeline.Enrich.enrich_if_needed(page) do
-          {:ok, enriched} -> enriched
-          _ -> page
-        end
-      end)
-
-    {:ok, enriched_pages}
+    # Query endpoints sit on Product Console's generation hot path. Use the
+    # stored page content directly so one user query never fans out into many
+    # enrichment calls before synthesis.
+    {:ok, pages}
   end
 
   # ──────────────────────────────────────────────────────────────────────────
