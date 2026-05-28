@@ -26,6 +26,32 @@ defmodule KnowledgeIndexWeb.KIController do
     end
   end
 
+  # Multi-workspace query — collapses what used to be two sequential /query
+  # calls (customer wiki + system base-knowledge wiki) from Product Console
+  # into a single Anthropic round-trip. Pages from each workspace are tagged
+  # in the synthesis prompt so the answer still attributes claims properly.
+  #
+  # Body shape:
+  #   { "workspace_ids": ["uuid1", "uuid2"], "query": "...", "file_answer": false }
+  def query_multi(conn, %{"workspace_ids" => ws_ids, "query" => query} = params)
+      when is_list(ws_ids) and length(ws_ids) > 0 do
+    file_answer = Map.get(params, "file_answer", false)
+
+    case Pipeline.Query.run_multi(ws_ids, query, file_answer: file_answer) do
+      {:ok, answer} ->
+        json(conn, %{answer: answer})
+
+      {:error, reason} ->
+        conn |> put_status(500) |> json(%{error: inspect(reason)})
+    end
+  end
+
+  def query_multi(conn, _params) do
+    conn
+    |> put_status(400)
+    |> json(%{error: "workspace_ids (non-empty array) and query are required"})
+  end
+
   def ingest(conn, %{"workspace_id" => ws, "source_type" => type, "title" => title, "content" => content} = params) do
     import Ecto.Query
 

@@ -47,6 +47,70 @@ defmodule KnowledgeIndex.Pipeline.Query do
     end
   end
 
+  @doc """
+  Query multiple workspaces in a single Anthropic call.
+
+  Built for Product Console's editor /generate flow, which used to fire two
+  separate queries — one against the customer wiki and one against the system
+  base-knowledge wiki — burning roughly 2x the Anthropic tokens of the
+  customer-only path. This function:
+
+    1. Retrieves relevant pages from each workspace in parallel
+    2. Tags each page with its originating workspace so the model can label
+       its answer accordingly
+    3. Runs ONE synthesize call, billing under the FIRST workspace_id in the
+       list (the customer workspace, per PC's convention)
+
+  Each workspace gets up to half of `@max_context_chars`, which keeps the
+  combined prompt at parity with a single-workspace call.
+  """
+  def run_multi(workspace_ids, query_text, opts \\ []) when is_list(workspace_ids) and length(workspace_ids) > 0 do
+    file_answer = Keyword.get(opts, :file_answer, false)
+
+    # Per-workspace budget — split @max_context_chars across the list so the
+    # combined prompt stays roughly the same size as a single-workspace call.
+    per_workspace_budget = div(@max_context_chars, length(workspace_ids))
+
+    pages_per_ws =
+      workspace_ids
+      |> Task.async_stream(
+        fn ws ->
+          with {:ok, index} <- Wiki.load_index(ws),
+               {:ok, slugs} <- find_relevant_pages(ws, query_text, index),
+               {:ok, pages} <- fetch_pages(ws, slugs) do
+            {ws, pages, slugs}
+          else
+            _ -> {ws, [], []}
+          end
+        end,
+        timeout: 30_000,
+        on_timeout: :kill_task
+      )
+      |> Enum.flat_map(fn
+        {:ok, {ws, pages, slugs}} -> [{ws, pages, slugs}]
+        _ -> []
+      end)
+
+    primary_ws = List.first(workspace_ids)
+
+    case synthesize_multi(primary_ws, query_text, pages_per_ws, per_workspace_budget) do
+      {:ok, answer} ->
+        all_slugs = Enum.flat_map(pages_per_ws, fn {_, _, slugs} -> slugs end)
+
+        Log.append(primary_ws, :query_multi, query_text, %{
+          workspaces_consulted: workspace_ids,
+          pages_consulted: all_slugs,
+          answer_filed: file_answer
+        })
+
+        maybe_file_answer(primary_ws, query_text, answer, file_answer)
+        {:ok, answer}
+
+      {:error, _} = err ->
+        err
+    end
+  end
+
   # ──────────────────────────────────────────────────────────────────────────
   # Page retrieval
   # ──────────────────────────────────────────────────────────────────────────
@@ -169,6 +233,59 @@ defmodule KnowledgeIndex.Pipeline.Query do
     If information is missing, say what's missing and suggest what source might fill the gap.
     Keep answers focused and actionable.
     """
+  end
+
+  # Combined-workspace synthesis. Each workspace's relevant pages are budgeted
+  # independently and concatenated under a clear section header so the model
+  # can attribute its claims back to the right source. One Anthropic call,
+  # one row in ai_generations, ~50% fewer tokens than running run/3 twice.
+  defp synthesize_multi(primary_workspace_id, query_text, pages_per_ws, per_ws_budget) do
+    sections =
+      pages_per_ws
+      |> Enum.map(fn {ws, pages, _slugs} ->
+        pages_text =
+          pages
+          |> Enum.reduce_while({"", 0}, fn page, {acc, chars} ->
+            page_text = "### [[#{page.slug}]] #{page.title}\n\n#{page.content}\n\n---\n\n"
+            new_chars = chars + String.length(page_text)
+
+            if new_chars > per_ws_budget do
+              remaining = max(per_ws_budget - chars - 200, 0)
+              truncated =
+                "### [[#{page.slug}]] #{page.title}\n\n#{String.slice(page.content, 0, remaining)}...\n\n---\n\n"
+
+              {:halt, {acc <> truncated, per_ws_budget}}
+            else
+              {:cont, {acc <> page_text, new_chars}}
+            end
+          end)
+          |> elem(0)
+
+        case pages_text do
+          "" -> ""
+          text -> "## Workspace #{ws}\n\n#{text}"
+        end
+      end)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join("\n\n")
+
+    prompt = """
+    Answer the following question using ONLY the wiki pages provided below,
+    which come from multiple workspaces. Cite pages using the [[slug]] format
+    shown. If different workspaces disagree, surface that explicitly. If the
+    wikis do not contain enough information, say so.
+
+    Question: #{query_text}
+
+    Wiki pages:
+    #{sections}
+    """
+
+    LLM.complete(prompt,
+      system: query_system_prompt(),
+      workspace_id: primary_workspace_id,
+      command: "ki_query_multi"
+    )
   end
 
   # ──────────────────────────────────────────────────────────────────────────
