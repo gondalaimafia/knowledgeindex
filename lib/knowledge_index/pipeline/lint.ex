@@ -24,7 +24,7 @@ defmodule KnowledgeIndex.Pipeline.Lint do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"workspace_id" => workspace_id}}) do
     with {:ok, pages} <- Wiki.all_pages(workspace_id),
-         {:ok, report} <- run_lint(pages),
+         {:ok, report} <- run_lint(workspace_id, pages),
          {:ok, _} <- apply_lint_fixes(workspace_id, report),
          {:ok, _} <- Log.append(workspace_id, :lint, "Lint pass", %{
            contradictions_found: length(report.contradictions),
@@ -41,14 +41,18 @@ defmodule KnowledgeIndex.Pipeline.Lint do
     end
   end
 
-  defp run_lint(pages) do
+  defp run_lint(workspace_id, pages) do
     orphans = find_orphans(pages)
     stale = find_stale(pages)
     missing_outcomes = find_missing_outcomes(pages)
 
     prompt = build_lint_prompt(pages, orphans, stale, missing_outcomes)
 
-    case LLM.complete(prompt, system: lint_system_prompt()) do
+    case LLM.complete(prompt,
+           system: lint_system_prompt(),
+           workspace_id: workspace_id,
+           command: "ki_lint"
+         ) do
       {:ok, response} -> parse_lint_report(response, orphans, stale, missing_outcomes)
       {:error, _} = err -> err
     end

@@ -27,5 +27,10 @@ if config_env() == :prod do
 
   config :knowledge_index,
     anthropic_api_key: System.fetch_env!("ANTHROPIC_API_KEY"),
-    voyage_api_key: System.fetch_env!("VOYAGE_API_KEY")
+    voyage_api_key: System.fetch_env!("VOYAGE_API_KEY"),
+    # Optional — when both are set, KnowledgeIndex.UsageReporter mirrors
+    # Anthropic token counts back to Product Console's admin dashboard.
+    # If either is missing, reporting is a silent no-op (local dev path).
+    usage_report_pc_url: System.get_env("USAGE_REPORT_PC_URL"),
+    usage_report_pc_secret: System.get_env("USAGE_REPORT_PC_SECRET")
 end

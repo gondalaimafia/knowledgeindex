@@ -37,7 +37,7 @@ defmodule KnowledgeIndex.Pipeline.Query do
     with {:ok, index} <- Wiki.load_index(workspace_id),
          {:ok, relevant_slugs} <- find_relevant_pages(workspace_id, query_text, index),
          {:ok, pages} <- fetch_pages(workspace_id, relevant_slugs),
-         {:ok, answer} <- synthesize(query_text, pages),
+         {:ok, answer} <- synthesize(workspace_id, query_text, pages),
          {:ok, _} <- maybe_file_answer(workspace_id, query_text, answer, file_answer),
          {:ok, _} <- Log.append(workspace_id, :query, query_text, %{
            pages_consulted: relevant_slugs,
@@ -125,7 +125,7 @@ defmodule KnowledgeIndex.Pipeline.Query do
   # Synthesis
   # ──────────────────────────────────────────────────────────────────────────
 
-  defp synthesize(query_text, pages) do
+  defp synthesize(workspace_id, query_text, pages) do
     # Budget page content to stay within LLM context limits
     pages_text =
       pages
@@ -155,7 +155,11 @@ defmodule KnowledgeIndex.Pipeline.Query do
     #{pages_text}
     """
 
-    LLM.complete(prompt, system: query_system_prompt())
+    LLM.complete(prompt,
+      system: query_system_prompt(),
+      workspace_id: workspace_id,
+      command: "ki_query"
+    )
   end
 
   defp query_system_prompt do
