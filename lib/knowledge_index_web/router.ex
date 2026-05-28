@@ -19,6 +19,7 @@ defmodule KnowledgeIndexWeb.Router do
     pipe_through :api
 
     post "/query", KIController, :query
+    post "/query_multi", KIController, :query_multi
     post "/ingest", KIController, :ingest
     get "/search", KIController, :search
     get "/index", KIController, :index
