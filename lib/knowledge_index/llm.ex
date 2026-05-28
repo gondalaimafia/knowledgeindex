@@ -18,6 +18,11 @@ defmodule KnowledgeIndex.LLM do
     system = Keyword.get(opts, :system, "You are a helpful assistant.")
     max_tokens = Keyword.get(opts, :max_tokens, 4096)
     model = Keyword.get(opts, :model, @claude_model)
+    # When the caller passes :workspace_id and :command, fire a usage report
+    # back to Product Console after the response. Both are optional so existing
+    # callers (and tests) keep working unchanged.
+    workspace_id = Keyword.get(opts, :workspace_id)
+    command = Keyword.get(opts, :command, "ki_unknown")
 
     body = %{
       model: model,
@@ -36,7 +41,8 @@ defmodule KnowledgeIndex.LLM do
       receive_timeout: 600_000,
       connect_options: [timeout: 30_000]
     ) do
-      {:ok, %{status: 200, body: %{"content" => [%{"text" => text} | _]}}} ->
+      {:ok, %{status: 200, body: %{"content" => [%{"text" => text} | _]} = resp_body}} ->
+        KnowledgeIndex.UsageReporter.report(workspace_id, command, model, resp_body["usage"])
         {:ok, text}
 
       {:ok, %{status: status, body: body}} ->

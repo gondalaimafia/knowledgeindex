@@ -61,7 +61,12 @@ defmodule KnowledgeIndex.Pipeline.Enrich do
     Return only valid JSON.
     """
 
-    case LLM.complete(prompt, model: @haiku_model, max_tokens: 1024) do
+    case LLM.complete(prompt,
+           model: @haiku_model,
+           max_tokens: 1024,
+           workspace_id: page.workspace_id,
+           command: "ki_enrich"
+         ) do
       {:ok, response} ->
         # Strip markdown code fences if present
         cleaned = response

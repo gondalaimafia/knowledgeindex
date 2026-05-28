@@ -15,6 +15,11 @@ defmodule KnowledgeIndex.Application do
       # Real-time pubsub (wiki updates → connected editors)
       {Phoenix.PubSub, name: KnowledgeIndex.PubSub},
 
+      # Detached worker pool for fire-and-forget side effects (e.g.
+      # KnowledgeIndex.UsageReporter posting token counts back to
+      # Product Console without blocking LLM responses).
+      {Task.Supervisor, name: KnowledgeIndex.TaskSupervisor},
+
       # MCP server on port 4001
       {KnowledgeIndex.MCP.Server, port: 4001},
 
