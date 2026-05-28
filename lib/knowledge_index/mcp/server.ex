@@ -160,7 +160,7 @@ defmodule KnowledgeIndex.MCP.Server do
           type: "object",
           properties: %{
             workspace_id: %{type: "string"},
-            source_type: %{type: "string", enum: ["prd", "transcript", "feedback", "decision", "analytics", "competitive", "retro", "slack_thread", "email"]},
+            source_type: %{type: "string", enum: ["prd", "artifact", "transcript", "feedback", "decision", "analytics", "competitive", "retro", "slack_thread", "email"]},
             title: %{type: "string"},
             content: %{type: "string", description: "Full text of the artifact"},
             metadata: %{type: "object", description: "Origin, author, date, url, etc."}

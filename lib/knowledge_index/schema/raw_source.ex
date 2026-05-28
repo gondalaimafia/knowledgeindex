@@ -18,7 +18,7 @@ defmodule KnowledgeIndex.Schema.RawSource do
   - retro: sprint or feature retrospective
   """
 
-  @source_types ~w(prd transcript feedback decision analytics competitive retro slack_thread email)
+  @source_types ~w(prd artifact transcript feedback decision analytics competitive retro slack_thread email)
 
   schema "raw_sources" do
     field :workspace_id, :binary_id

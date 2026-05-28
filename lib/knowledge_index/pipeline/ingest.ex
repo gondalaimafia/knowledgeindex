@@ -4,7 +4,6 @@ defmodule KnowledgeIndex.Pipeline.Ingest do
   alias KnowledgeIndex.{Repo, LLM}
   alias KnowledgeIndex.Schema.{RawSource, WikiPage}
 
-  import Ecto.Query
   require Logger
 
   @moduledoc """

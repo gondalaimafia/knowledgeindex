@@ -37,7 +37,7 @@ defmodule KnowledgeIndex.Application do
   end
 
   defp oban_config do
-    [
+    default_config = [
       repo: KnowledgeIndex.Repo,
       queues: [
         ingest: 10,     # fast now — no LLM, just storage + embedding
@@ -45,6 +45,8 @@ defmodule KnowledgeIndex.Application do
         query: 5        # async query filing (keep as-is)
       ]
     ]
+
+    Keyword.merge(default_config, Application.get_env(:knowledge_index, Oban, []))
   end
 
   defp migrate do
