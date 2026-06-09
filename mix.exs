@@ -58,7 +58,13 @@ defmodule KnowledgeIndex.MixProject do
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
+      test: [&ensure_test_postgres/1, "ecto.create --quiet", "ecto.migrate --quiet", "test"]
     ]
+  end
+
+  defp ensure_test_postgres(_) do
+    if Mix.env() == :test && !System.get_env("TEST_DATABASE_URL") do
+      Mix.shell().cmd("elixir priv/scripts/ensure_test_postgres.exs")
+    end
   end
 end

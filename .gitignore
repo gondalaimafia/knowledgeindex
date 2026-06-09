@@ -1,4 +1,5 @@
 /_build/
 /deps/
+/.ki_test_pg/
 /.elixir_ls/
 *.ez
