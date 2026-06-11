@@ -32,5 +32,9 @@ if config_env() == :prod do
     # Anthropic token counts back to Product Console's admin dashboard.
     # If either is missing, reporting is a silent no-op (local dev path).
     usage_report_pc_url: System.get_env("USAGE_REPORT_PC_URL"),
-    usage_report_pc_secret: System.get_env("USAGE_REPORT_PC_SECRET")
+    usage_report_pc_secret: System.get_env("USAGE_REPORT_PC_SECRET"),
+    # Optional shared-secret auth on /api/* (except /api/health). Unset
+    # means the API stays open, which keeps the staged rollout safe:
+    # Product Console ships header-sending first, then this enforces.
+    ki_shared_secret: System.get_env("KI_SHARED_SECRET")
 end
