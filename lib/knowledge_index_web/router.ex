@@ -3,6 +3,7 @@ defmodule KnowledgeIndexWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug KnowledgeIndexWeb.Plugs.SharedSecretAuth
   end
 
   pipeline :browser do
