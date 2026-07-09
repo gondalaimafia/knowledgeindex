@@ -33,8 +33,9 @@ if config_env() == :prod do
     # If either is missing, reporting is a silent no-op (local dev path).
     usage_report_pc_url: System.get_env("USAGE_REPORT_PC_URL"),
     usage_report_pc_secret: System.get_env("USAGE_REPORT_PC_SECRET"),
-    # Optional shared-secret auth on /api/* (except /api/health). Unset
-    # means the API stays open, which keeps the staged rollout safe:
-    # Product Console ships header-sending first, then this enforces.
-    ki_shared_secret: System.get_env("KI_SHARED_SECRET")
+    # Required shared-secret auth on /api/* (except /api/health). Fail closed
+    # in production so a missing secret cannot leave ingest/reset public.
+    ki_shared_secret:
+      System.get_env("KI_SHARED_SECRET") ||
+        raise "KI_SHARED_SECRET not set"
 end

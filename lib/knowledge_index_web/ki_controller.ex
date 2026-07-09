@@ -12,7 +12,22 @@ defmodule KnowledgeIndexWeb.KIController do
   end
 
   def health(conn, _params) do
-    json(conn, %{status: "ok", service: "knowledge-index"})
+    # Real readiness: probe Postgres. A green liveness with a dead DB hid
+    # outages from Fly and from Product Console's kiHealth probe.
+    case Ecto.Adapters.SQL.query(Repo, "SELECT 1", []) do
+      {:ok, _} ->
+        json(conn, %{status: "ok", service: "knowledge-index", db: "ok"})
+
+      {:error, reason} ->
+        conn
+        |> put_status(503)
+        |> json(%{
+          status: "not_ready",
+          service: "knowledge-index",
+          db: "fail",
+          error: inspect(reason)
+        })
+    end
   end
 
   def query(conn, %{"workspace_id" => ws, "query" => query} = params) do

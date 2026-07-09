@@ -9,8 +9,8 @@ defmodule KnowledgeIndexWeb.Plugs.SharedSecretAuth do
   (server/knowledge-index.ts kiHeaders); this plug enforces the same value.
 
   Behavior:
-  - `KI_SHARED_SECRET` unset: no-op. Local dev keeps working and the
-    rollout is zero downtime (PC ships header-sending first, then this).
+  - `KI_SHARED_SECRET` unset: no-op in non-prod only (local dev).
+    Production requires the secret via runtime.exs (boot fails if missing).
   - `/api/health` is exempt so PC's kiHealth probe and any external
     monitor keep working without credentials.
   - Everything else under the pipeline 401s without a matching secret.

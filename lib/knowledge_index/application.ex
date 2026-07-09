@@ -56,6 +56,14 @@ defmodule KnowledgeIndex.Application do
     Logger.info("[KnowledgeIndex] Migrations complete")
   rescue
     e ->
-      Logger.warning("[KnowledgeIndex] Migration failed: #{inspect(e)} — continuing anyway")
+      if Application.get_env(:knowledge_index, :env) == :prod or
+           System.get_env("MIX_ENV") == "prod" or
+           System.get_env("PHX_SERVER") == "true" do
+        Logger.error("[KnowledgeIndex] Migration failed in production: #{inspect(e)}")
+        # Fail closed: a listening app with a broken schema is worse than a crash loop.
+        raise e
+      else
+        Logger.warning("[KnowledgeIndex] Migration failed: #{inspect(e)} — continuing (non-prod)")
+      end
   end
 end

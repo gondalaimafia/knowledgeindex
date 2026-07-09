@@ -37,14 +37,27 @@ defmodule KnowledgeIndex.MCP.Server do
 
   @impl GenServer
   def init(port) do
+    # Default bind is loopback so the unauthenticated line protocol is not
+    # reachable on the public Fly network. Set KI_MCP_BIND=0.0.0.0 only inside
+    # a private mesh / for local debugging.
+    bind =
+      case System.get_env("KI_MCP_BIND", "127.0.0.1") do
+        "0.0.0.0" -> {0, 0, 0, 0}
+        "127.0.0.1" -> {127, 0, 0, 1}
+        other ->
+          Logger.warning("[MCP] Unknown KI_MCP_BIND=#{inspect(other)}; defaulting to 127.0.0.1")
+          {127, 0, 0, 1}
+      end
+
     {:ok, listen_socket} = :gen_tcp.listen(port, [
       :binary,
       packet: :line,
       active: false,
-      reuseaddr: true
+      reuseaddr: true,
+      ip: bind
     ])
 
-    Logger.info("[MCP] Knowledge Index server listening on port #{port}")
+    Logger.info("[MCP] Knowledge Index server listening on #{:inet.ntoa(bind)}:#{port}")
 
     # Accept connections in a monitored process so crashes are logged, not fatal
     Process.flag(:trap_exit, true)
